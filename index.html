@@ -10,22 +10,25 @@
   
   <title>M&ouml;bius bands</title>
   <link href='utils/3M_favicon.png' rel='icon'>
-  <link rel='stylesheet' type='text/css' href='utils/kN.css'>
+  <link rel='stylesheet' type='text/css' href='utils/kN.css?v=top-legend-1'>
   <link rel="stylesheet" href='utils/shepherd.css'>
   <script src='utils/babylon.custom.js'></script>
 
   <script src='utils/util.js'></script>
   <script src='utils/tetToggler.js'></script>
   <script src='utils/global_variable.js'></script>
-  <script src='utils/kN3.js'></script>
+  <script src='utils/kN3.js?v=unique-hinge-axes-1'></script>
   <script src='utils/data_bennett.js'></script>
+  <script src='utils/sequence_generation.js'></script>
+  <script src='utils/vendor/fflate-0.8.2.js'></script>
+  <script src='utils/motion_export.js'></script>
   <!-- <script src='utils/animated-cursor.js' defer></script> -->
 
   <script src="https://unpkg.com/animated-cursor@1.1.1/dist/index.umd.js"></script>
 
   <!-- Shepherd.js JavaScript -->
   <script src='utils/shepherd.js'></script>
-  <script src='utils/tour.js'></script>
+  <script src='utils/tour.js?v=linkage-tutorial-3'></script>
 
   <style>
     .small-button {
@@ -45,6 +48,7 @@
     const cursor = document.querySelector('.cursor');
 
     document.addEventListener('mousemove', e => {
+      if (document.body.classList.contains('tutorial-running')) return;
       cursor.setAttribute("style", "top: " + (e.pageY - 10) + "px; left: " + (e.pageX - 10) + "px;")
     })
 
@@ -78,20 +82,8 @@
       </g>
     </svg> -->
 
-    <g class="textElement" id="infoTet">
-      <text y="-40">chirality</text>
-      <text id="infoNumOfTet" y="16"> </text>
-    </g>
-    <button class="button " id="leftButton" title="Left button tooltip">left-handed</button>
-    <button class="button  " id="rightButton" title="Right button tooltip">right-handed</button>
 
-
-
-
-    <g class="textElement" id='infoTet'>
-      <text y='-40'>base sequence</text>
-      <text id='infoNumOfTet' y='16'> </text>
-    </g>
+    <h2 class="sidebar-heading">Preset sequences</h2>
     <button class='button' id="buttABCABCABC"
       title='dimensionless torsion of the midline versus dimensionless bending energy of the stable bands. click on the plot to change the torsion'>
       ABCABCABC</button>
@@ -110,15 +102,25 @@
       ABACBCABC</button>
     <br>
 
-    <g class="textElement" id='infoTet'>
-      <text y='-40'>switching</text>
-      <text id='infoNumOfTet' y='16'> </text>
-    </g>
+    <form id="sequenceForm" class="sequence-form" novalidate>
+      <label for="sequenceInput">Custom sequence</label>
+      <input id="sequenceInput" name="sequence" type="text" placeholder="e.g. ABCABCABC"
+        title="Use exactly 3 A, 3 B, and 3 C."
+        autocomplete="off" autocapitalize="characters" spellcheck="false" disabled
+        aria-describedby="sequenceHint sequenceStatus">
+      <span id="sequenceHint" hidden>Use exactly 3 A, 3 B, and 3 C.</span>
+      <button class="button" id="generateMotion" type="submit" disabled>Generate motion</button>
+      <p id="sequenceStatus" role="status" aria-live="polite"></p>
+    </form>
+
+    <h2 class="sidebar-heading">Modify current sequence</h2>
+    <output id="currentSequence" aria-label="Current sequence" aria-live="polite">ABCABCABC</output>
     <button class='button' id="buttSwitch"
-      title='dimensionless torsion of the midline versus dimensionless bending energy of the stable bands. click on the plot to change the torsion'>
-      switch sequence</button>
+      title='Each click swaps the next neighboring pair.'>
+      Swap adjacent links</button>
     <br>
-    <svg id='playSVG' width='200' height='300' viewBox='-60 -60 120 120' style='margin-top:10px'>
+    <h2 class="sidebar-heading">Play</h2>
+    <svg id='playSVG' width='180' height='180' viewBox='-60 -60 120 120'>
       <g class='touchElement glow-effect' id='buttPlayPause'>
         <title> click to play the everting motion</title>
         <circle cx='0' cy='0' r='20' />
@@ -129,10 +131,6 @@
         <title> drag to evert the band</title>
         <circle cx='0' cy='0' r='40' fill='none' stroke='#555' stroke-width='26' />
         <circle id='clockHand' r='10' fill='#fff' />
-      </g>
-      <g class="textElement" id='infoTet'>
-        <text y='-65'> play/pause</text>
-        <text> </text>
       </g>
     </svg>
 
@@ -155,7 +153,7 @@
 
 
 
-    <svg id='speedSlider' class='slider glow-effect' width='200' height='100' viewBox='-100 -25 200 50'>
+    <svg id='speedSlider' class='slider glow-effect' width='180' height='72' viewBox='-110 -45 220 80'>
       <title> slide to change the speed of eversion</title>
       <polygon fill='#555' points='-100 -20 -100 20 100 20 100 -20' />
       <rect width='38' height='38' x='-19' y='-19' />
@@ -172,19 +170,27 @@
   </div>
 
   <div class='rightbar'>
-    <button class='button' id='buttFullScreen' title='enable full screen'> full screen </button>
+    <button class="button" id="tutorialButton" disabled title="Watch the guided demonstration" aria-pressed="false">Tutorial</button>
+    <button class='button' id='buttFullScreen' title='Enable full screen'>Full screen</button>
     <br>
    
  
     <!-- eversion path of the edge  -->
     <button class='button' id='buttShowMidVol' title='volume swept by the midline
-of the band  during the everting motion'> swept volume </button>
+of the band  during the everting motion'>Swept volume</button>
     <br>
 
 
-    <!-- eversion path of the midline -->
-    <button class='button' id='buttShowMid' title='path traced by a point on the midline
-    of the band  during the everting motion'> eversion path </button>
+    <!-- Hinge-center trajectories over the everting motion. -->
+    <button class='button' id='buttShowMid' title='Show paths traced by hinge centers during the everting motion'>Hinge trajectory</button>
+    <h2 class="sidebar-heading">Data</h2>
+    <button class="button" id="exportData" disabled
+      title="Pause and export current configuration and full-cycle motion">Export data</button>
+    <p id="exportStatus" class="export-status" role="status" aria-live="polite"></p>
+
+    <h2 class="sidebar-heading">Chirality</h2>
+    <button class="button" id="leftButton" title="Show left-handed motion">Left-handed</button>
+    <button class="button" id="rightButton" title="Show right-handed motion">Right-handed</button>
     <!-- <button class='button' id='buttShowAxis'> show axis </button> -->
     <br>
     <br>
@@ -199,34 +205,52 @@ of the band  during the everting motion'> swept volume </button>
 
     <br>
     <br>
-    <g class="textElement">
-
-      <text> colors </text>
-    </g>
     <!-- <button class='button' id='buttColor3'> M&ouml;bius rainbow 3 </button>
     <button class='button' id='buttColor4'> digital </button>
     <button class='button' id='buttColor5'> M&ouml;bius BRW 3 </button> -->
 
 
-    <button class='button' id="backgroundButton"
-      title='change the background color for the best visibility using picker on the left-top'>background Color</button>
-    <input type="color" id="colorPicker" style="display: none;">
 
     <!-- <input class="jscolor" value="ab2567" data-jscolor="{format:'rgba', position:'right', width:181, height:101}"> -->
     <br>
     <br>
-    <g class="textElement">
-      <text> view angle </text>
-    </g>
-    <button class='button' id='buttAlignAxis' title='align the view with the axis of symmetry'> align axis </button>
-    <button class='button' id='buttAlignPlane' title='align the view with the best fit plane'> align plane </button>
+    <h2 class="sidebar-heading">View angle</h2>
+    <button class="button" id="buttToggleView" title="Align the view with the axis of symmetry">View along axis</button>
+
+    <h2 class="sidebar-heading">Appearance</h2>
+    <button class="button" id="backgroundButton" title="Change background color">Background color</button>
+    <input type="color" id="colorPicker" style="display: none;">
 
   </div>
 
   <div class="container">
     <div class="content">
       <canvas id='renderCanvas' touch-action='none'></canvas>
-      <img src='utils/dragon_oist.svg' style='height:40px;position:absolute;left:0;bottom:0;margin:10px'>
+      <ul class="link-legend" aria-label="Linkage legend">
+        <li aria-label="Type A"><span class="link-legend-swatch link-legend-a" aria-hidden="true"></span>A</li>
+        <li aria-label="Type B"><span class="link-legend-swatch link-legend-b" aria-hidden="true"></span>B</li>
+        <li aria-label="Type C"><span class="link-legend-swatch link-legend-c" aria-hidden="true"></span>C</li>
+        <li>
+          <svg class="link-legend-icon" viewBox="0 0 32 24" aria-hidden="true" focusable="false">
+            <rect x="3" y="5" width="26" height="14" rx="4" fill="#fff" stroke="#222" stroke-width="1.5" />
+          </svg>
+          <span>Hinge</span>
+        </li>
+        <li>
+          <svg class="link-legend-icon" viewBox="0 0 32 24" aria-hidden="true" focusable="false">
+            <path d="M1 12H23" stroke="#000" stroke-width="3" />
+            <path d="M21 7L32 12L21 17Z" fill="#000" />
+          </svg>
+          <span>Hinge axis</span>
+        </li>
+        <li id="trajectoryLegend" hidden>
+          <svg class="link-legend-icon" viewBox="0 0 32 24" aria-hidden="true" focusable="false">
+            <ellipse cx="16" cy="12" rx="14" ry="8" transform="rotate(-28 16 12)" fill="none" stroke="#ff0" stroke-width="2" />
+          </svg>
+          <span>Hinge trajectory</span>
+        </li>
+      </ul>
+      <img class="oist-logo" src="utils/dragon_oist.svg" alt="OIST">
       <img src='utils/3M_white.svg' style='height:40px;position:absolute;right:0;bottom:0;margin:10px'>
     </div>
   </div>
@@ -479,13 +503,6 @@ of the band  during the everting motion'> swept volume </button>
             bottomDisc[i].material = white;//connectorMaterial;
 
           };
-          i = N + 1;
-          arrowBody[N + 1] = BABYLON.MeshBuilder.CreateCylinder("arrowBody" + i, { diameterTop: .05, diameterBottom: 0.05 }, scene);
-          // Create a cone for the tip of the arrow
-          tip[N + 1] = BABYLON.MeshBuilder.CreateCylinder("arrowTip" + i, { diameterTop: 0, diameterBottom: .15 }, scene);
-          arrowBody[i].material = arrowBodyMaterial;
-          tip[i].material = brightGreen;//arrowBodyMaterial;
-
         }
 
 
@@ -506,12 +523,14 @@ of the band  during the everting motion'> swept volume </button>
         var bandBack = new BABYLON.Mesh('custom', scene);
 
 
+        var displayedMotion = null;
         function updateBandMesh(k, hingeLength) {
-          t = k_to_t(k);
+          t = normalizedFrame(k_to_t(k), tmax);
           let temp = fourierExpansion(N, t, hingeLength);
           var v = temp[0];
 
           assignStructure(v, hingeLength, arrowBody, tip, topDisc, bottomDisc, hingeBody, connector);
+          displayedMotion = {frame: t, displayedPhase: k, hingeLength};
           // updating curvature 
           document.body.dispatchEvent(eversionPlay);
 
@@ -821,6 +840,7 @@ of the band  during the everting motion'> swept volume </button>
 
         // Common click handler for all buttons
         function handleButtonClick(event) {
+          ebID('sequenceStatus').textContent = '';
           sequence_index = 0;
           const buttonId = event.target.id;
           sequenceName = buttons[buttonId];
@@ -889,45 +909,16 @@ function enableUI() {
         //#################################################################################
         //###########################################################################
         //chirality
-        var chiral_L = true;
-        ebID('leftButton').addEventListener('click', function () {
-          tau = -1;
-          init_parameters(sequenceName);
-
-          if (tau == -1) {
-            buttonSwitchColor(ebID('leftButton'), true);
-            buttonSwitchColor(ebID('rightButton'), false);
-          }
-          else {
-            buttonSwitchColor(ebID('leftButton'), false);
-            buttonSwitchColor(ebID('rightButton'), true);
-          }
+        function setChirality(value) {
+          tau = value;
+          buttonSwitchColor(ebID('leftButton'), tau === -1);
+          buttonSwitchColor(ebID('rightButton'), tau === 1);
+          // Rebuild from current working motion, including custom/manual switches.
           document.body.dispatchEvent(sequenceChanged);
-        });
+        }
+        ebID('leftButton').addEventListener('click', () => setChirality(-1));
+        ebID('rightButton').addEventListener('click', () => setChirality(1));
         buttonSwitchColor(ebID('rightButton'), true);
-
-        ebID('rightButton').addEventListener('click', function () {
-          tau = 1;
-
-
-          if (tau == -1) {
-            buttonSwitchColor(ebID('leftButton'), true);
-            buttonSwitchColor(ebID('rightButton'), false);
-          }
-          else {
-            buttonSwitchColor(ebID('leftButton'), false);
-            buttonSwitchColor(ebID('rightButton'), true);
-          }
-
-
-          init_parameters(sequenceName);
-
-          document.body.dispatchEvent(sequenceChanged);
-        });
-
-
- 
-
         buttonSwitchColor(ebID('buttABCABCABC'), true);
 
  // button for generating switched sequences.
@@ -938,10 +929,55 @@ function enableUI() {
                    ebID(buttonId).addEventListener('click', handleButtonClick);
         }
 
+        ebID('sequenceForm').addEventListener('submit', async function (event) {
+          event.preventDefault();
+          const input = ebID('sequenceInput');
+          const status = ebID('sequenceStatus');
+          try {
+            input.value = validateSequence(input.value);
+            input.removeAttribute('aria-invalid');
+          } catch (error) {
+            input.setAttribute('aria-invalid', 'true');
+            status.textContent = error.message;
+            input.focus();
+            return;
+          }
+          disableUI();
+          input.disabled = true;
+          status.textContent = 'Generating motion...';
+          ebID('sequenceForm').setAttribute('aria-busy', 'true');
+          try {
+            // Let the browser paint the busy state before synchronous generation.
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            const result = generateSequenceMotion(input.value, numData);
+            init_parameters(result.sequence, result.motion);
+            sequenceName = result.sequence;
+            base_sequence = result.sequence;
+            sequence_index = 0;
+            colorSequence = generateColorSequence(sequenceName);
+            k = 0;
+            updateButtonColors('butt' + sequenceName);
+            buttonSwitchColor(ebID('buttSwitch'), false);
+            document.body.dispatchEvent(sequenceChanged);
+            status.textContent = '';
+          } catch (error) {
+            console.error('Motion generation failed:', error);
+            status.textContent = 'Could not generate motion. Please try again.';
+          } finally {
+            enableUI();
+            input.disabled = false;
+            ebID('sequenceForm').removeAttribute('aria-busy');
+          }
+        });
+
+
+        ebID('sequenceInput').disabled = false;
+        ebID('generateMotion').disabled = false;
 
    // Assuming disableUI and enableUI are defined as explained previously
 
 ebID('buttSwitch').addEventListener('click', async function () {
+    ebID('sequenceStatus').textContent = '';
     // Disable UI to prevent further clicks and show processing is in progress
     disableUI();
     
@@ -984,6 +1020,11 @@ ebID('buttSwitch').addEventListener('click', async function () {
         // show corner/midpoint paths /////////////////////////////////////////////////////
 
         var showMid = false;
+        function updateTrajectoryLegend() {
+          ebID('trajectoryLegend').hidden = !showMid;
+          ebID('buttShowMid').setAttribute('aria-pressed', String(showMid));
+        }
+        updateTrajectoryLegend();
 
         //#################################################################################
         //#################################################################################
@@ -1051,6 +1092,8 @@ ebID('buttSwitch').addEventListener('click', async function () {
         
 
         document.body.addEventListener('sequenceChanged', function (e) {
+
+          ebID('currentSequence').textContent = base_sequence;
 
           disposeAllMesh();
           structureInit();
@@ -1143,13 +1186,45 @@ ebID('buttSwitch').addEventListener('click', async function () {
           }
         };
         ebID('buttPlayPause').addEventListener('click', playIt, false);
-        document.addEventListener('keydown', function (e) { if (e.keyCode == '32') playIt(); }); // space key play
+        let exporting = false;
+        ebID('exportData').disabled = false;
+        ebID('exportData').addEventListener('click', async function () {
+          if (exporting || !displayedMotion) return;
+          if (play) playIt();
+          // k is already incremented by the render loop; freeze the displayed phase.
+          k = displayedMotion.displayedPhase;
+          const snapshot = {...displayedMotion, sequence: base_sequence, chirality: tau,
+            motion: {bx_data: bx_data.map(row => row.slice()),
+              by_data: by_data.map(row => row.slice()), bz_data: bz_data.map(row => row.slice())}};
+          exporting = true;
+          const button = ebID('exportData');
+          const status = ebID('exportStatus');
+          button.disabled = true;
+          button.setAttribute('aria-busy', 'true');
+          status.textContent = 'Preparing export...';
+          try {
+            await saveMotionExport(snapshot);
+            status.textContent = '';
+          } catch (error) {
+            console.error('Motion export failed:', error);
+            status.textContent = 'Could not save export. Please try again.';
+          } finally {
+            exporting = false;
+            button.disabled = false;
+            button.removeAttribute('aria-busy');
+          }
+        });
+        document.addEventListener('keydown', function (e) {
+          if (e.target.closest('input, textarea, button')) return;
+          if (e.keyCode == '32') playIt();
+        }); // space key play
 
         // speed control //////////////////////////////////////////////////////////////////
 
-        var speedSlider = new Slider('speedSlider', 4, 100, 50, 'speed ', 0, '%');
+        const minimumSpeed = speedy; // Preserve actual startup speed (0.01).
+        var speedSlider = new Slider('speedSlider', 100, 200, 100, 'speed ', 0, '%');
         ebID('speedSlider').addEventListener('sliderChange', function () {
-          speedy = speedSlider.getValue() / 2000 / 1;
+          speedy = minimumSpeed * speedSlider.getValue() / 100;
         });
 
         // change width/length ////////////////////////////////////////////////////////////
@@ -1181,13 +1256,13 @@ ebID('buttSwitch').addEventListener('click', async function () {
 
         ///  modifying sliders during the guiding tour 
         ebID('speedSlider').addEventListener('tourSpeed', function () {
-          speedSlider = new Slider('speedSlider', 4, 100, 40, 'speed ', 0, '%');
-          speedy = 40 / 2000 / n ** .2;
+          speedSlider.setValue(100);
+          speedy = minimumSpeed;
         });
 
         ebID('speedSlider').addEventListener('tourSpeedBack', function () {
-          speedSlider = new Slider('speedSlider', 4, 100, 20, 'speed ', 0, '%');
-          speedy = 20 / 2000 / n ** .2;
+          speedSlider.setValue(100);
+          speedy = minimumSpeed;
         });
 
 
@@ -1238,24 +1313,22 @@ ebID('buttSwitch').addEventListener('click', async function () {
 
 
         // align to plane/axis ////////////////////////////////////////////////////////////
-        var alignPlane = false;
-        ebID('buttAlignPlane').addEventListener('click', function () {
-          alignPlane = !alignPlane;
-          //  buttonSwitchColor(ebID('buttAlignPlane' ), alignPlane);
+        var nextView = 'axis';
+        function alignView(view) {
           camera.alpha = Math.PI;
-          camera.beta = Math.PI / 2;
+          camera.beta = view === 'axis' ? 0 : Math.PI / 2;
+          nextView = view === 'axis' ? 'plane' : 'axis';
+          ebID('buttToggleView').textContent = nextView === 'axis'
+            ? 'View along axis' : 'View normal to plane';
+          ebID('buttToggleView').title = nextView === 'axis'
+            ? 'Align the view with the axis of symmetry'
+            : 'Align the view normal to the best fit plane';
           if (!play) k = 0;
           refresh = true;
-        });
-        var alignAxis = false;
-        ebID('buttAlignAxis').addEventListener('click', function () {
-          alignAxis = !alignAxis;
-          // buttonSwitchColor(ebID('buttAlignAxis' ), alignAxis);
-          camera.alpha = Math.PI;
-          camera.beta = 0;
-          if (!play) k = 0;
-          refresh = true;
-        });
+        }
+        ebID('buttToggleView').addEventListener('click', () => alignView(nextView));
+        // Tour steps select an explicit view independently of previous clicks.
+        ebID('buttToggleView').addEventListener('alignView', event => alignView(event.detail));
 
         // changing the camera angle during the tour 
         ebID('renderCanvas').addEventListener('tourCamera', function (event) {
@@ -1295,6 +1368,7 @@ ebID('buttSwitch').addEventListener('click', async function () {
         var tubeMid = [];
         ebID('buttShowMid').addEventListener('click', function () {
           showMid = !showMid;
+          updateTrajectoryLegend();
           buttonSwitchColor(ebID('buttShowMid'), showMid);
           if (showMid) {
             meshDispose(tubeMid);
@@ -1420,6 +1494,85 @@ ebID('buttSwitch').addEventListener('click', async function () {
         ////////////////////////////////////////////////////////////////
 
 
+        // The tutorial drives existing controls and restores the working motion on exit.
+        window.linkageTutorial = {
+          capture() {
+            return {
+              motion: {bx_data: bx_data.map(row => row.slice()),
+                by_data: by_data.map(row => row.slice()), bz_data: bz_data.map(row => row.slice())},
+              sequenceName, base_sequence, sequence_index, tau, hl,
+              phase: displayedMotion ? displayedMotion.displayedPhase : k,
+              play, speed: speedSlider.getValue(), showMid, showMidVol, nextView,
+              camera: {alpha: camera.alpha, beta: camera.beta, radius: camera.radius,
+                target: camera.target.clone()},
+              input: ebID('sequenceInput').value,
+              status: ebID('sequenceStatus').textContent,
+              invalid: ebID('sequenceInput').getAttribute('aria-invalid'),
+            };
+          },
+          async whenIdle() {
+            while (ebID('sequenceForm').hasAttribute('aria-busy')) {
+              await new Promise(resolve => requestAnimationFrame(resolve));
+            }
+          },
+          setPlaying(value) { if (play !== value) playIt(); },
+          setSpeed(value) {
+            speedSlider.setValue(value);
+            speedy = minimumSpeed * speedSlider.getValue() / 100;
+          },
+          setTrajectories(value) { if (showMid !== value) ebID('buttShowMid').click(); },
+          setSweptVolume(value) { if (showMidVol !== value) ebID('buttShowMidVol').click(); },
+          orbit() {
+            camera.alpha = 5.6;
+            camera.beta = 1.05;
+            refresh = true;
+          },
+          async restore(saved) {
+            await this.whenIdle();
+            this.setPlaying(false);
+            disposeAllMesh();
+            init_parameters(saved.sequenceName, saved.motion);
+            sequenceName = saved.sequenceName;
+            base_sequence = saved.base_sequence;
+            sequence_index = saved.sequence_index;
+            tau = saved.tau;
+            hl = saved.hl;
+            k = saved.phase;
+            colorSequence = generateColorSequence(base_sequence);
+            showMid = saved.showMid;
+            updateTrajectoryLegend();
+            showMidVol = saved.showMidVol;
+            nextView = saved.nextView;
+            this.setSpeed(saved.speed);
+            updateButtonColors('butt' + sequenceName);
+            buttonSwitchColor(ebID('buttSwitch'), sequence_index !== 0);
+            buttonSwitchColor(ebID('leftButton'), tau === -1);
+            buttonSwitchColor(ebID('rightButton'), tau === 1);
+            buttonSwitchColor(ebID('buttShowMid'), showMid);
+            buttonSwitchColor(ebID('buttShowMidVol'), showMidVol);
+            ebID('buttToggleView').textContent = nextView === 'axis'
+              ? 'View along axis' : 'View normal to plane';
+            ebID('buttToggleView').title = nextView === 'axis'
+              ? 'Align the view with the axis of symmetry'
+              : 'Align the view normal to the best fit plane';
+            camera.alpha = saved.camera.alpha;
+            camera.beta = saved.camera.beta;
+            camera.radius = saved.camera.radius;
+            camera.setTarget(saved.camera.target);
+            camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
+            ebID('sequenceInput').value = saved.input;
+            ebID('sequenceStatus').textContent = saved.status;
+            if (saved.invalid === null) ebID('sequenceInput').removeAttribute('aria-invalid');
+            else ebID('sequenceInput').setAttribute('aria-invalid', saved.invalid);
+            document.body.dispatchEvent(sequenceChanged);
+            ebID('clockHand').setAttribute('cx', 40*Math.sin(k));
+            ebID('clockHand').setAttribute('cy', -40*Math.cos(k));
+            this.setPlaying(saved.play);
+            refresh = true;
+          },
+        };
+        document.dispatchEvent(new Event('linkageTutorialReady'));
+
         return scene;
       }
 
@@ -1458,80 +1611,14 @@ ebID('buttSwitch').addEventListener('click', async function () {
 
 
 
-    // Start the tour
-
-    // ...add more steps for other buttons...
-
-    //     // Start the tour
-    //     var showTour = true;
-    //     document.addEventListener('DOMContentLoaded', function () {
-    //     // Show the modal
-    //     ebID('tourModal').style.display = 'block';
-    // });
-
-    // Initialize your tour
-    var tour = new Shepherd.Tour({
-      // your tour options and steps
-    });
-
-    window.startTour = function () {
-      tour.start();
-    };
-
-    // Function to toggle pause and resume
-    // Function to toggle pause and resume
-    var isTourPaused = false;
-
-    // Function to toggle pause and resume
-    function toggleTourPause() {
-      if (tour.isActive() && !isTourPaused) {
-        tour.cancel();
-        isTourPaused = true;
-      } else if (isTourPaused) {
-        tour.start();
-        isTourPaused = false;
-      }
-    }
-
-
-
     // Listen for keydown event
     document.addEventListener('keydown', function (event) {
-      if (event.code === 'KeyC') { // Check if space bar is pressed
-        console.log("event cancelled")
-        event.preventDefault(); // Prevent the default space bar action
+      if (event.target.closest('input, textarea, select, [contenteditable]')) return;
+      if (event.code === 'KeyC') {
+        event.preventDefault();
         toggleTourPause(); // Toggle the tour pause/resume
       }
     });
-
-    // // Start tour when "Start Tour" button is clicked
-    // ebID('startTourBtn').addEventListener('click', function () {
-    //     window.startTour();
-    //     ebID('tourModal').style.display = 'none'; // Hide modal
-    // });
-
-    // // Close modal when "No Thanks" button is clicked
-    // ebID('dismissTourBtn').addEventListener('click', function () {
-    //     ebID('tourModal').style.display = 'none'; // Hide modal
-    // });
-
-
-    // document.addEventListener('keydown', function(event) {
-    //   if (event.key === 'c' || event.key === 'C') {
-    //     // Stop the tour
-    //     if (tour.isActive()) {
-    //       tour.cancel(); // or tour.complete();
-    //     }
-
-    //     // Hide the cursor
-    //     const cursor = document.querySelector('.cursor');
-    //     if (cursor) {
-    //       cursor.style.display = 'none';
-    //     }
-    //   }
-    // });
-
-
 
 
   </script>

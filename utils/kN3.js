@@ -20,7 +20,7 @@ var by_data;
 var bz_data;
 var tmax;
 
-var init_parameters = function (sequenceName) {
+var init_parameters = function (sequenceName, motion = numData[sequenceName]) {
    // if (sequence == 1) {
   //   strData = "ACBACBACB";
   //   //  tmax = 271;
@@ -35,9 +35,10 @@ var init_parameters = function (sequenceName) {
   //   //tmax =   254;
   // }
 
-  bx_data = numData[sequenceName].bx_data;
-  by_data = numData[sequenceName].by_data;
-  bz_data = numData[sequenceName].bz_data;
+  // Working arrays must not mutate saved references during sequence switching.
+  bx_data = motion.bx_data.map(row => row.slice());
+  by_data = motion.by_data.map(row => row.slice());
+  bz_data = motion.bz_data.map(row => row.slice());
   tmax = bx_data[1].length;
   // creating the init_parameters
 };
@@ -142,12 +143,17 @@ function setArrayColumn(arr, columnIndex, newColumn) {
 }
 
 //the function below generates animation data
-var animationData = function (j) {
-  let ind = j % tmax; // ensuring that index is not out of bound
+function evaluateAnimationData(motion, j, chirality) {
+  const N = motion.bx_data.length - 1;
+  const tmax = motion.bx_data[0].length;
+  const ind = ((j % tmax) + tmax) % tmax;
+  const tau = chirality;
+  const bx_data = motion.bx_data, by_data = motion.by_data, bz_data = motion.bz_data;
+  const rx = [], ry = [], rz = [], cen = [];
 
-  hx = arrayColumn(bx_data, ind); //
-  hy = arrayColumn(by_data, ind); //
-  hz = arrayColumn(bz_data, ind); //
+  const hx = arrayColumn(bx_data, ind);
+  const hy = arrayColumn(by_data, ind);
+  const hz = arrayColumn(bz_data, ind);
 
  
   let tx = [];
@@ -206,6 +212,12 @@ var animationData = function (j) {
   }
 
   return [hx, hy, hz, rx, ry, rz];
+}
+
+var animationData = function (j) {
+  const result = evaluateAnimationData({bx_data, by_data, bz_data}, j, tau);
+  [hx, hy, hz, rx, ry, rz] = result;
+  return result;
 };
 
 //console.log(rx ); // returns true if any element is NaN
@@ -233,25 +245,18 @@ var rx = [];
 var ry = [];
 var rz = [];
 var kappa = [];
-var fourierExpansion = function (n, t, hl) {
-  l = (hl * 1.7) / 2;
+function geometryVertices(result, N, n, hl) {
+  const l = (hl * 1.7) / 2;
   var v = [];
 
-  const result = animationData(t);
-  hx = result[0];
-  hy = result[1];
-  hz = result[2];
-
-  rx = result[3];
-  ry = result[4];
-  rz = result[5];
+  const [hx, hy, hz, rx, ry, rz] = result;
+  const cen = [];
 
   for (var i = 0; i < N + 1; i++) {
     //rz[i]=rz[i]-.35;
     //rz[i]=rz[i]-.35;
   }
 
-  kappa = rx;
 
   cen[0] = avg(rx);
   cen[1] = avg(ry);
@@ -298,8 +303,27 @@ var fourierExpansion = function (n, t, hl) {
   //         hx[n]*hy[1] - hx[1]*hy[n] ];
   // for (var j = 0; j < 3; j++) mid[j] -= tmp[j];
   // console.log([mid[0],mid[1],mid[2]])
-  return [v, kappa];
+  return [v, rx];
+}
+
+var fourierExpansion = function (n, t, hl) {
+  const result = animationData(t);
+  kappa = result[3];
+  return geometryVertices(result, N, n, hl);
 };
+
+function evaluateFrameGeometry(motion, frame, chirality, hingeLength) {
+  const count = motion.bx_data.length - 1;
+  const vectors = evaluateAnimationData(motion, frame, chirality);
+  const vertices = geometryVertices(vectors, count, count, hingeLength)[0];
+  const hinges = [];
+  for (let i = 1; i <= count; i++) {
+    const a = [vertices[6*i-5], vertices[6*i-3], -vertices[6*i-4]];
+    const b = [vertices[6*i-2], vertices[6*i], -vertices[6*i-1]];
+    hinges.push({center: a.map((x, axis) => (x + b[axis])/2), a, b});
+  }
+  return hinges;
+}
 
 var paths = function (n, hl, selector, ind) {
   var path = [];
@@ -550,43 +574,7 @@ function assignStructure(
     connector[i].scaling.z = 0.2;
   }
 
-  /// assigning coordinates to the N+1th arrow
-  i = 1;
-  var v2 = [v[6 * i - 5], v[6 * i - 3], -v[6 * i - 4]];
-  var v1 = [v[6 * i - 2], v[6 * i], -v[6 * i - 1]];
 
-  i = N + 1;
-  // assigning coordinate and direction to arrows
-  // direction for alignment
-  // Compute the rotation to align the body with the given direction
-
-  let [mid_position, direction] = locationAndDirection(v1, v2);
-
-  var axis = BABYLON.Vector3.Cross(BABYLON.Axis.Y, direction);
-  var angle = Math.acos(BABYLON.Vector3.Dot(BABYLON.Axis.Y, direction));
-  var quater = BABYLON.Quaternion.RotationAxis(axis, angle);
-  // position and orientation
-
-  arrowBody[i].position = mid_position;
-  arrowBody[i].rotationQuaternion = quater;
-  // Assign the height value later
-  arrowBody[i].scaling.x = 3.1 * hingeLength;
-  arrowBody[i].scaling.y = 0.8 * hingeLength;
-  arrowBody[i].scaling.z = 3.1 * hingeLength;
-
-  var h_tip = 0.5 * hingeLength;
-
-  var fac1 = h_tip / 2 + 0.9 * hingeLength;
-
-  tip[i].rotationQuaternion = quater;
-  tip[i].position = new BABYLON.Vector3(
-    mid_position.x + fac1 * direction.x,
-    mid_position.y + fac1 * direction.y,
-    mid_position.z + fac1 * direction.z
-  );
-  tip[i].scaling.x = h_tip * 4.8;
-  tip[i].scaling.y = h_tip * 0.8;
-  tip[i].scaling.z = h_tip * 4.8;
 }
 
 var col = [];
@@ -913,9 +901,9 @@ var nui_to_n = function (nu_i) {
 
 ///  interaction with buttons and sliders start here
 // Define the colors
-const colA = new BABYLON.Color3(226 / 255, 92 / 255, 92 / 255); // A: #E25C5C
-const colB = new BABYLON.Color3(74 / 255, 107 / 255, 130 / 255); // B: #4A6B82
-const colC = new BABYLON.Color3(212 / 255, 163 / 255, 55 / 255); // C: #D4A337
+const colA = BABYLON.Color3.FromHexString('#E25C5C'); // A: vivid coral-red
+const colB = BABYLON.Color3.FromHexString('#4A6B82'); // B: slate blue
+const colC = BABYLON.Color3.FromHexString('#D4A337'); // C: mustard gold
   // Map to hold the colors associated with each type of link
   const colorMap = {
     A: colA,
